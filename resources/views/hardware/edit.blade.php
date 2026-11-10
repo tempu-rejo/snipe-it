@@ -17,6 +17,9 @@
 
 {{-- Page content --}}
 @section('inputFields')
+    @if (!empty($isAssetClone))
+        <input type="hidden" name="asset_clone" value="1">
+    @endif
     
     @include ('partials.forms.edit.company-select', ['translated_name' => trans('general.company'), 'fieldname' => 'company_id'])
 
@@ -104,7 +107,8 @@
 
     @include('partials.event-checklist', [
         'statusChecklistMode' => true,
-        'checklistFromStatusId' => $item->status_id,
+        'checklistFromStatusId' => $checklistFromStatusId ?? $item->status_id,
+        'ignoreChecklistFromStatus' => $isAssetClone ?? false,
     ])
 
     <div class="form-group">

@@ -11,6 +11,16 @@ use Illuminate\Validation\Rule;
 class UpdateAssetRequest extends ImageUploadRequest
 {
     use MayContainCustomFields;
+
+    protected function prepareForValidation(): void
+    {
+        $assetTags = $this->input('asset_tags');
+
+        if (is_array($assetTags) && array_key_exists(1, $assetTags) && ! $this->has('asset_tag')) {
+            $this->merge(['asset_tag' => $assetTags[1]]);
+        }
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      *
@@ -28,6 +38,9 @@ class UpdateAssetRequest extends ImageUploadRequest
      */
     public function rules()
     {
+        $asset = $this->route('asset');
+        $assetId = $asset instanceof Asset ? $asset->getKey() : $asset;
+
         $rules = array_merge(
             parent::rules(),
             (new Asset)->getRules(),
@@ -37,7 +50,7 @@ class UpdateAssetRequest extends ImageUploadRequest
                 'status_id' => ['integer', 'exists:status_labels,id'],
                 'asset_tag' => [
                     'min:1', 'max:255', 'not_array',
-                    Rule::unique('assets', 'asset_tag')->ignore($this->asset)->withoutTrashed()
+                    Rule::unique('assets', 'asset_tag')->ignore($assetId)->withoutTrashed()
                 ],
             ],
         );

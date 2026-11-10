@@ -37,20 +37,30 @@ class EventChecklistService
             ->first();
     }
 
-    public function forStatus(Asset $asset, int $statusId, ?int $fromStatusId = null): ?EventChecklist
+    public function forStatus(
+        Asset $asset,
+        int $statusId,
+        ?int $fromStatusId = null,
+        bool $ignoreFromStatus = false
+    ): ?EventChecklist
     {
         $categoryId = $asset->model?->category_id;
 
-        return EventChecklist::query()
-            ->where('to_status_id', $statusId)
-            ->where(function ($query) use ($fromStatusId) {
+        $query = EventChecklist::query()
+            ->where('to_status_id', $statusId);
+
+        if (! $ignoreFromStatus) {
+            $query->where(function ($query) use ($fromStatusId) {
                 if ($fromStatusId === null) {
                     $query->whereNull('from_status_id');
                 } else {
                     $query->where('from_status_id', $fromStatusId)
                         ->orWhereNull('from_status_id');
                 }
-            })
+            });
+        }
+
+        return $query
             ->where(function ($query) use ($categoryId) {
                 $query->where('category_id', $categoryId)
                     ->orWhereNull('category_id');

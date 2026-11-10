@@ -116,12 +116,21 @@ class AssetsController extends Controller
         $asset_tags = $request->input('asset_tags');
 
         $model = AssetModel::find($request->input('model_id'));
+        $customFields = $model?->fieldset?->fields ?? collect();
+        $deviceTypeField = $customFields->first(
+            fn ($field) => strcasecmp(trim($field->name), 'Device Type') === 0
+        );
+        $sourceField = $customFields->first(
+            fn ($field) => strcasecmp(trim($field->name), 'Source') === 0
+        );
+        $deviceType = $request->input($deviceTypeField?->db_column ?? '_snipeit_device_type_2');
+        $source = $request->input($sourceField?->db_column ?? '_snipeit_source_3');
         $newStatusId = (int) $request->input('status_id');
         $checklistAsset = new Asset();
         $checklistAsset->setRelation('model', $model);
         $checklistService = app(EventChecklistService::class);
         $checklist = $model && $newStatusId
-            ? $checklistService->forStatus($checklistAsset, $newStatusId)
+            ? $checklistService->forStatus($checklistAsset, $newStatusId, null, $request->boolean('asset_clone'))
             : null;
 
         if (! $checklist) {
@@ -157,36 +166,23 @@ class AssetsController extends Controller
             }
 
             if (($asset_tags) && (array_key_exists($a, $asset_tags))) {
-                $device_type = $request->input('_snipeit_device_type_2');
-                if (strtolower($device_type) == 'personal') {
+                if (strtolower((string) $deviceType) == 'personal') {
                     $code_tag = 'P';
                 } else {
                     $code_tag = 'T';
                 }
                 $year = date('y');
-                // Reset numbering if year changed
-                $customNumbering = DB::table('custom_numbering')->where('name', '=', $device_type)->first();
 
-                if ($customNumbering && $customNumbering->year != $year) {
-                    DB::table('custom_numbering')
-                        ->where('name', '=', $device_type)
-                        ->update(['order' => 1, 'year' => $year]);
-                }
-
-                if (strtolower((string) $request->input('_snipeit_source_3')) === 'new') {
+                if (strtolower(trim((string) $source)) === 'new') {
                     $Source = '1';
                 }else{  
                     $Source = '0';
                 }
 
-                // Cek duplikasi asset_tag sebelum assign
-                $generated_tag = 'IT-' . $year . $Source .'-' . $code_tag . '-' . $this->getNoTrans($device_type);
-                $tag_exists = Asset::where('asset_tag', $generated_tag)->exists();
-                $counter = 0;
-                while ($tag_exists && $counter < 1000) { // Hindari infinite loop
-                    $generated_tag = 'IT-' . $year . $Source .'-' . $code_tag . '-' . $this->getNoTrans($device_type);
-                    $tag_exists = Asset::where('asset_tag', $generated_tag)->exists();
-                    $counter++;
+                $tagPrefix = 'IT-' . $year . $Source . '-' . $code_tag . '-';
+                $generated_tag = $tagPrefix . $this->getNoTrans($deviceType, $year);
+                while (Asset::withTrashed()->where('asset_tag', $generated_tag)->exists()) {
+                    $generated_tag = $tagPrefix . $this->getNoTrans($deviceType, $year);
                 }
                 $asset->asset_tag = $generated_tag;
                 // $asset->asset_tag = $asset_tags[$a];
@@ -816,7 +812,10 @@ class AssetsController extends Controller
         return view('hardware/edit')
             ->with('statuslabel_list', Helper::statusLabelList())
             ->with('statuslabel_types', Helper::statusTypeList())
-            ->with('item', $cloned);
+            ->with('item', $cloned)
+            ->with('eventChecklists', EventChecklist::with(['fromStatus', 'toStatus', 'template'])->orderBy('id')->get())
+            ->with('checklistFromStatusId', '')
+            ->with('isAssetClone', true);
     }
 
     /**
@@ -1146,26 +1145,41 @@ class AssetsController extends Controller
         return view('hardware/requested', compact('requestedItems'));
     }
 
-public function getNoTrans($device_type){
-    $query = DB::table('custom_numbering')
-            ->select('order')
-            ->where('name','=',$device_type)
-            ->first();
+public function getNoTrans(string $deviceType, ?string $year = null)
+{
+    $year ??= date('y');
 
-    if (!$query) {
-        // Jika tidak ada, buat record baru dengan order 1
-        DB::table('custom_numbering')->insert([
-            'name' => $device_type,
-            'order' => 1,
-            'year' => date('y')
-        ]);
-        $nomor = 1;
-    } else {
-        $nomor = $query->order + 1;
-        DB::table('custom_numbering')
-            ->where('name','=',$device_type)
-            ->update(['order' => $nomor]);
-    }
+    $nomor = DB::transaction(function () use ($deviceType, $year) {
+        $settingsRow = DB::table('settings')->orderBy('id')->lockForUpdate()->first();
+
+        if (! $settingsRow) {
+            throw new \RuntimeException('Cannot allocate an asset tag because the application settings row is missing.');
+        }
+
+        $numbering = DB::table('custom_numbering')
+            ->select('order', 'year')
+            ->where('name', '=', $deviceType)
+            ->lockForUpdate()
+            ->first();
+        $nomor = $numbering && (string) $numbering->year === $year
+            ? (int) $numbering->order + 1
+            : 1;
+
+        if ($numbering) {
+            DB::table('custom_numbering')
+                ->where('name', '=', $deviceType)
+                ->update(['order' => $nomor, 'year' => $year]);
+        } else {
+            DB::table('custom_numbering')->insert([
+                'name' => $deviceType,
+                'order' => $nomor,
+                'year' => $year,
+            ]);
+        }
+
+        return $nomor;
+    });
+
     return $this->tambahNol($nomor);
 }
 

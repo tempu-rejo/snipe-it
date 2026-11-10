@@ -14,6 +14,7 @@
             id="status-event-checklist"
             data-status-checklist-mode="true"
             data-from-status-id="{{ $checklistFromStatusId ?? '' }}"
+            data-ignore-from-status="{{ ($ignoreChecklistFromStatus ?? false) ? 'true' : 'false' }}"
             data-existing-checklist-id="{{ $existingChecklistSubmission?->event_checklist_id ?? '' }}"
             data-expanded-on-load="{{ $checklistHasErrors ? 'true' : 'false' }}"
             hidden
@@ -224,6 +225,7 @@
                 var statusId = statusSelect?.value || '';
                 var categoryId = selectedCategoryId();
                 var fromStatusId = statusChecklist.dataset.fromStatusId || '';
+                var ignoreFromStatus = statusChecklist.dataset.ignoreFromStatus === 'true';
                 var sameStatus = statusId === fromStatusId;
                 var existingChecklistId = statusChecklist.dataset.existingChecklistId || '';
                 var matchingChecklists = Array.from(statusChecklist.querySelectorAll('.event-checklist'))
@@ -235,7 +237,9 @@
 
                         return panel.dataset.targetStatusId === statusId
                             && (panel.dataset.categoryId === categoryId || panel.dataset.categoryId === '')
-                            && (panel.dataset.fromStatusId === fromStatusId || panel.dataset.fromStatusId === '');
+                            && (ignoreFromStatus
+                                || panel.dataset.fromStatusId === fromStatusId
+                                || panel.dataset.fromStatusId === '');
                     })
                     .sort(function (first, second) {
                         var firstCategoryRank = first.dataset.categoryId === categoryId ? 0 : 1;
@@ -244,8 +248,8 @@
                             return firstCategoryRank - secondCategoryRank;
                         }
 
-                        var firstFromStatusRank = first.dataset.fromStatusId === fromStatusId ? 0 : 1;
-                        var secondFromStatusRank = second.dataset.fromStatusId === fromStatusId ? 0 : 1;
+                        var firstFromStatusRank = ignoreFromStatus || first.dataset.fromStatusId === fromStatusId ? 0 : 1;
+                        var secondFromStatusRank = ignoreFromStatus || second.dataset.fromStatusId === fromStatusId ? 0 : 1;
                         if (firstFromStatusRank !== secondFromStatusRank) {
                             return firstFromStatusRank - secondFromStatusRank;
                         }
