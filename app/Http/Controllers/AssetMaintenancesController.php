@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Asset;
 use App\Models\AssetMaintenance;
 use App\Models\Company;
+use App\Models\Supplier;
 use App\Models\ToolTransaction;
 use App\Models\ToolTransactionItem;
 use App\Models\StatusLabel;
@@ -84,6 +85,7 @@ class AssetMaintenancesController extends Controller
 
         return view('asset_maintenances/edit')
                    ->with('asset', $asset)
+                   ->with('suppliers', Supplier::orderBy('name')->get(['id', 'name']))
                    ->with('assetMaintenanceType', $assetMaintenanceType)
                    ->with('assetMaintenanceTypes', $assetMaintenanceTypes)
                    ->with('eventChecklists', EventChecklist::with('template')->whereIn(
@@ -275,6 +277,7 @@ class AssetMaintenancesController extends Controller
 
         return view('asset_maintenances/edit')
                    ->with('selectedAsset', null)
+                   ->with('suppliers', Supplier::orderBy('name')->get(['id', 'name']))
                    ->with('assetMaintenanceType', $assetMaintenanceType)
                    ->with('assetMaintenanceTypes', $this->maintenanceStatusLabels())
                    ->with('eventChecklists', EventChecklist::with('template')->where('to_status_id', $maintenanceStatusId)

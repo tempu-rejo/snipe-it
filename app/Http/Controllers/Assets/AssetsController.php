@@ -315,6 +315,16 @@ class AssetsController extends Controller
     public function edit(Asset $asset) : View | RedirectResponse
     {
         $this->authorize($asset);
+        $statuslabelList = Helper::statusLabelList();
+        $maintenanceOnlyStatusIds = array_keys(array_filter(
+            $statuslabelList,
+            static function ($statusName): bool {
+                $normalizedName = strtolower(preg_replace('/[^a-z0-9]+/i', ' ', trim($statusName)) ?? '');
+
+                return in_array($normalizedName, ['in repair vendor', 'in repair it'], true);
+            }
+        ));
+
         $eventChecklistSubmission = EventChecklistSubmission::query()
             ->with(['checklist.fromStatus', 'checklist.toStatus', 'checklist.template'])
             ->where('asset_id', $asset->id)
@@ -328,7 +338,8 @@ class AssetsController extends Controller
 
         return view('hardware/edit')
             ->with('item', $asset)
-            ->with('statuslabel_list', Helper::statusLabelList())
+            ->with('statuslabel_list', $statuslabelList)
+            ->with('maintenance_only_status_ids', $maintenanceOnlyStatusIds)
             ->with('statuslabel_types', Helper::statusTypeList())
             ->with('eventChecklists', EventChecklist::with(['fromStatus', 'toStatus', 'template'])->orderBy('id')->get())
             ->with('eventChecklistSubmission', $eventChecklistSubmission)

@@ -234,37 +234,6 @@ $(document).ready(function() {
     // Initialize Select2
     $('.select2').select2();
 
-    var supplierSelect = $('#supplier_select');
-    if (supplierSelect.length) {
-        if (supplierSelect.data('select2')) {
-            supplierSelect.select2('destroy');
-        }
-
-        supplierSelect.select2({
-            placeholder: supplierSelect.data('placeholder') || '',
-            allowClear: true,
-            minimumInputLength: 0,
-            language: $('meta[name="language"]').attr('content'),
-            dir: $('meta[name="language-direction"]').attr('content'),
-            ajax: {
-                url: baseUrl + 'api/v1/suppliers/selectlist',
-                dataType: 'json',
-                delay: 250,
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                },
-                data: function (params) {
-                    return {
-                        search: params.term || '',
-                        page: params.page || 1
-                    };
-                },
-                cache: true
-            },
-            templateResult: formatDatalistSafe
-        });
-    }
 });
 </script>
 @stop
