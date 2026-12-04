@@ -16,6 +16,7 @@
             data-from-status-id="{{ $checklistFromStatusId ?? '' }}"
             data-ignore-from-status="{{ ($ignoreChecklistFromStatus ?? false) ? 'true' : 'false' }}"
             data-existing-checklist-id="{{ $existingChecklistSubmission?->event_checklist_id ?? '' }}"
+            data-allow-same-status="{{ ($allowSameStatusChecklist ?? false) ? 'true' : 'false' }}"
             data-expanded-on-load="{{ $checklistHasErrors ? 'true' : 'false' }}"
             hidden
         @endif
@@ -47,8 +48,20 @@
                     data-from-status-id="{{ $checklist->from_status_id ?? '' }}"
                     @if ($statusChecklistMode) hidden @endif
                 >
+                    @if (!$statusChecklistMode && $existingChecklistSubmission
+                        && (int) $existingChecklistSubmission->event_checklist_id === (int) $checklist->id
+                    )
+                        <input type="hidden" name="event_checklist_submission_id" value="{{ $existingChecklistSubmission->id }}">
+                    @endif
                     <div class="panel-heading checklist-header">
                         <strong>{{ $checklist->name }} ({{ $fromStatusName }} &rarr; {{ $toStatusName }})</strong>
+                        @if ($existingChecklistSubmission && (int) $existingChecklistSubmission->event_checklist_id === (int) $checklist->id)
+                            <span class="text-muted">
+                                {{ trans('general.created_at') }}: {{ Helper::getFormattedDateObject($existingChecklistSubmission->created_at, 'datetime', false) }}
+                                &middot;
+                                {{ trans('general.updated_at') }}: {{ Helper::getFormattedDateObject($existingChecklistSubmission->updated_at, 'datetime', false) }}
+                            </span>
+                        @endif
                         <label class="checklist-header-upload">
                             Evidence files (multiple files allowed; also saved to asset Files)
                             <input class="checklist-evidence-file" type="file" name="event_checklist_files[{{ $checklist->id }}][]" multiple data-maxsize="{{ Helper::file_upload_max_size() }}" accept=".png,.gif,.jpg,.svg,.jpeg,.doc,.docx,.pdf,.txt,.zip,.rar,.xls,.xlsx,.lic,.xml,.rtf,.json,.webp,.avif" @disabled($statusChecklistMode)>
@@ -228,11 +241,14 @@
                 var ignoreFromStatus = statusChecklist.dataset.ignoreFromStatus === 'true';
                 var sameStatus = statusId === fromStatusId;
                 var existingChecklistId = statusChecklist.dataset.existingChecklistId || '';
+                var allowSameStatusChecklist = statusChecklist.dataset.allowSameStatus === 'true';
                 var matchingChecklists = Array.from(statusChecklist.querySelectorAll('.event-checklist'))
                     .filter(function (panel) {
-                        if (sameStatus) {
-                            return existingChecklistId !== ''
-                                && panel.dataset.checklistId === existingChecklistId;
+                        if (sameStatus && existingChecklistId !== '') {
+                            return panel.dataset.checklistId === existingChecklistId;
+                        }
+                        if (sameStatus && !allowSameStatusChecklist) {
+                            return false;
                         }
 
                         return panel.dataset.targetStatusId === statusId

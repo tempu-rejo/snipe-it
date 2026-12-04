@@ -41,6 +41,7 @@
         </style>
     @endif
 
+    @yield('head')
 </head>
 
 <body class="hold-transition login-page">
@@ -63,6 +64,16 @@
 
     {{-- Javascript files --}}
     <script src="{{ url(mix('js/dist/all.js')) }}" nonce="{{ csrf_token() }}"></script>
+    <script nonce="{{ csrf_token() }}">
+        $(function () {
+            if ($.fn.datepicker) {
+                $('[data-provide="datepicker"]').datepicker({
+                    todayBtn: 'linked',
+                    todayHighlight: true,
+                });
+            }
+        });
+    </script>
 
 
     @stack('js')

@@ -57,6 +57,8 @@ mix
  */
 mix
     .copy( './node_modules/bootstrap-table/dist/bootstrap-table-locale-all.min.js', 'public/js/dist' )
+    .copy( './node_modules/html5-qrcode/html5-qrcode.min.js', 'public/js/dist/html5-qrcode.min.js' )
+    .copy( './node_modules/html5-qrcode/LICENSE', 'public/js/dist/html5-qrcode.LICENSE' )
     .copy( './node_modules/bootstrap-table/dist/locale/bootstrap-table-en-US.min.js', 'public/js/dist' )
 
 // Combine main SnipeIT JS files

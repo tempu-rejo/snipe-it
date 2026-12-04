@@ -28,8 +28,9 @@
 
     <style>
         body {
-            font-family: "Arial, Helvetica", sans-serif;
+            font-family: Arial, Helvetica, sans-serif;
             padding: 20px;
+            color: #000;
         }
         table.inventory {
             width: 100%;
@@ -91,6 +92,118 @@
             text-align: center;
             margin-bottom: 20px;
         }
+
+        /* Signature table styles */
+        .accountability-statement {
+            padding-bottom: 88px;
+        }
+
+        .user-section.pdf-export {
+            box-sizing: border-box;
+            width: 170mm;
+            max-width: 170mm;
+            font-size: 9px;
+            color: #000 !important;
+            page-break-after: auto !important;
+            break-after: auto !important;
+        }
+
+        .user-section.pdf-export > div[style*="display: flex"] {
+            width: 98%;
+            min-width: 0;
+        }
+
+        .user-section.pdf-export > div[style*="display: flex"] > div {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .user-section.pdf-export * {
+            color: #000 !important;
+            opacity: 1 !important;
+            text-shadow: none !important;
+        }
+
+        .user-section.pdf-export .fixed-table-toolbar {
+            display: none !important;
+        }
+
+        .user-section.pdf-export .page-header {
+            margin-bottom: 8px;
+        }
+
+        .user-section.pdf-export .page-header img {
+            max-height: 40px !important;
+            margin-bottom: 8px !important;
+        }
+
+        .user-section.pdf-export .page-header h3 {
+            margin: 6px 0 !important;
+            font-size: 12px !important;
+        }
+
+        .user-section.pdf-export .page-header h4,
+        .user-section.pdf-export h4 {
+            margin: 6px 0 4px;
+            font-size: 10px !important;
+        }
+
+        .user-section.pdf-export h2 {
+            margin: 6px 0;
+            font-size: 13px;
+        }
+
+        .user-section.pdf-export p {
+            margin: 4px 0;
+            font-size: 8px;
+        }
+
+        .user-section.pdf-export table.inventory th,
+        .user-section.pdf-export table.inventory td {
+            padding: 4px;
+            font-size: 8px;
+            line-height: 1.2;
+        }
+
+        .user-section.pdf-export table.inventory {
+            border-left: 0;
+            border-right: 0;
+        }
+        
+        .user-section.pdf-export .accountability-statement {
+            margin-top: 8px;
+            font-size: 8px;
+            line-height: 1.2;
+        }
+
+        .user-section.pdf-export .signature-table {
+            margin-top: 36px;
+        }
+
+        .signature-table {
+            width: 100%;
+            table-layout: fixed;
+        }
+
+        .signature-table col.label-column {
+            width: 12%;
+        }
+
+        .signature-table col.name-column {
+            width: 30%;
+        }
+
+        .signature-table col.signature-column {
+            width: 40%;
+        }
+
+        .signature-table col.date-column {
+            width: 18%;
+        }
+
+        .user-section.pdf-export .signature-table tr[style*="height"] {
+            height: 58px !important;
+        }
         
         /* Hide all users except the one being printed */
         @media print {
@@ -140,8 +253,8 @@
             @if (isset($print_type) && $print_type === 'print_assigned')
                 <h3 style="margin: 10px 0; font-size: 1.3em; font-weight: bold;">IT Asset Accountability Form</h3>
             @else
-                <h3 style="margin: 10px 0; font-size: 1.1em; font-weight: bold;">Annual IT Asset Acknowledgement and Confirmation</h3>
-                <h4 style="margin: 5px 0; font-size: 1.0em; font-weight: bold;">YEAR {{ date('Y') }}</h4>
+                <h3 style="margin: 10px 0; font-size: 1.2em; font-weight: bold;">Annual IT Asset Acknowledgement and Confirmation</h3>
+                <h4 style="margin: 5px 0; font-size: .85em; font-weight: 700;">YEAR {{ date('Y') }}</h4>
             @endif
         </div>
 
@@ -461,8 +574,9 @@
         </div>
     @endif
 
-    <table style="margin-top: 80px;">
-        @if (!empty($eulas))
+    @if (!empty($eulas))
+    <table style="margin-top: 12px;">
+        <tbody>
         <tr class="collapse eula-row">
             <!--<td style="padding-right: 10px; vertical-align: top; font-weight: bold;">EULA</td>-->
             <td style="padding-right: 10px;text-align:center; vertical-align: top; padding-bottom: 50px;" colspan="3">
@@ -471,8 +585,11 @@
                 @endforeach
             </td>
         </tr>
-        @endif
-        <p></p>
+        </tbody>
+    </table>
+    @endif
+
+    <div class="accountability-statement">
 
         <p style="text-align: center; vertical-align: top; font-weight: bold; text-decoration: underline; font-size: 1.3em;">
             Statement of Accountability 
@@ -487,17 +604,28 @@
             <p style="text-align: center; vertical-align: top;">By signing, I agree to these terms and the company’s IT Asset Policy.</p>
         <p></p>
 
+    </div>
+
+    <table class="signature-table">
+        <colgroup>
+            <col class="label-column">
+            <col class="name-column">
+            {{-- <col class="signature-column"> --}}
+            <col class="date-column">
+        </colgroup>
+        <tbody>
         <tr>
-            <td style="padding-right: 10px; vertical-align: top; font-weight: bold;">Employee: </td>
-            <td style="padding-right: 10px; vertical-align: top;border-bottom: 1px solid black; width: 30%;">&#8203;{{ $show_user->present()->fullName() }}</td>
-            <td style="padding-right: 10px; vertical-align: top;">______________________________________</td>
-            <td>_____________</td>
+            <td style="padding-right: 15px; vertical-align: top; font-weight: bold;">Employee: </td>
+            <td style="padding-right: 15px; vertical-align: top;">______________________________________</td>
+            <td style="padding-right: 15px; vertical-align: top;">______________________________________</td>
+            {{-- <td></td> --}}
         </tr>
         <tr style="height: 80px;">
             <td></td>
-            <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.name') }}</td>
-            <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.signature') }}</td>
-            <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.date') }}</td>
+            <td style="padding-right: 15px; vertical-align: top;">&#8203;{{ $show_user->present()->fullName() }}</td>
+            {{-- <td style="padding-right: 15px; vertical-align: top;">{{ trans('general.name') }}</td>
+            <td style="padding-right: 15px; vertical-align: top;">{{ trans('general.signature') }}</td> --}}
+            <td style="padding-right: 15px; vertical-align: top;">{{ trans('general.date') }}</td>
         </tr>
         
         @if (isset($print_type) && $print_type === 'print_assigned')
@@ -512,7 +640,6 @@
             <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.name') }}</td>
             <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.signature') }}</td>
             <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.date') }}</td>
-            <td></td>
         </tr>
         <tr>
             <td style="padding-right: 10px; vertical-align: top; font-weight: bold;">IT Manager: </td>
@@ -523,12 +650,12 @@
         <tr style="height: 80px;">
             <td></td>
             <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.name') }}</td>
-            <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.signature') }}</td>
+            {{-- <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.signature') }}</td> --}}
             <td style="padding-right: 10px; vertical-align: top;">{{ trans('general.date') }}</td>
         </tr>
         @endif
 
-
+        </tbody>
     </table>
     </div> {{-- End user-section --}}
 @endforeach
@@ -660,31 +787,38 @@
             
             // Get the active user section element
             var element = document.getElementById('user-section-' + userIndex);
+            element.classList.add('pdf-export');
+
+            var restorePrintLayout = function() {
+                element.classList.remove('pdf-export');
+                $('body').removeClass('print-single-user');
+                $('.user-section').removeClass('print-active');
+            };
             
             // PDF options
             var opt = {
-                margin: [10, 10, 10, 10],
+                margin: [10, 20, 10, 20],
                 filename: pdfFileName + '.pdf',
-                image: { type: 'jpeg', quality: 0.98 },
+                image: { type: 'png' },
                 html2canvas: { 
-                    scale: 2,
+                    scale: 3,
                     useCORS: true,
-                    logging: false
+                    logging: false,
+                    backgroundColor: '#ffffff'
                 },
                 jsPDF: { 
                     unit: 'mm', 
                     format: 'a4', 
                     orientation: 'portrait' 
                 },
-                pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+                pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
             };
             
             // Generate PDF
             html2pdf().set(opt).from(element).save().then(function() {
                 // PDF saved successfully
                 setTimeout(function() {
-                    $('body').removeClass('print-single-user');
-                    $('.user-section').removeClass('print-active');
+                    restorePrintLayout();
                     isPrinting = false;
                     
                     // Jika auto print mode dan masih ada user lain
@@ -714,6 +848,7 @@
             }).catch(function(error) {
                 console.error('Error generating PDF:', error);
                 $('#print-progress').html('❌ Error generating PDF for ' + userName + '<br>Skipping to next...');
+                restorePrintLayout();
                 isPrinting = false;
                 
                 // Lanjut ke user berikutnya meskipun error

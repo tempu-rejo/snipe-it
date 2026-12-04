@@ -52,6 +52,38 @@ class BulkAssetsController extends Controller
             return redirect()->back()->with('error', trans('admin/hardware/message.update.no_assets_selected'));
         }
 
+        if ($request->input('bulk_actions') === 'print_receipt') {
+            $validated = $request->validate([
+                'ids' => ['required', 'array', 'min:1'],
+                'ids.*' => ['required', 'integer', 'distinct'],
+            ]);
+
+            $assetIds = array_map('intval', $validated['ids']);
+            $assets = Asset::with(['model'])
+                ->whereIn('id', $assetIds)
+                ->get();
+            $newStatus = Statuslabel::whereRaw('LOWER(name) = ?', ['new'])->first();
+
+            if (! $newStatus
+                || $assets->count() !== count($assetIds)
+                || $assets->contains(fn (Asset $asset) => (int) $asset->status_id !== (int) $newStatus->id)
+            ) {
+                abort(403);
+            }
+
+            foreach ($assets as $asset) {
+                $this->authorize('view', $asset);
+            }
+
+            $assetOrder = array_flip($assetIds);
+            $assets = $assets->sortBy(fn (Asset $asset) => $assetOrder[(int) $asset->id])->values();
+
+            return view('hardware.print-receipt', [
+                'assets' => $assets,
+                'snipeSettings' => Setting::getSettings(),
+            ]);
+        }
+
         $asset_ids = $request->input('ids');
         if ($request->input('bulk_actions') === 'checkout') {
             $request->session()->flashInput(['selected_assets' => $asset_ids]);

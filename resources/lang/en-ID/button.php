@@ -16,6 +16,7 @@ return [
     'select_file'				=> 'Pilih Berkas...',
     'select_files'				=> 'Pilih file...',
     'generate_labels'           => '{1} Generate Label|[2,*] Generate Labels',
+    'print_receipt'             => 'Print Receipt',
     'send_password_link'        => 'Kirim tautan atur ulang kata sandi',
     'go'                        => 'Go',
     'bulk_actions'              => 'Bulk Actions',

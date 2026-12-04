@@ -97,12 +97,31 @@ class ImageUploadRequest extends Request
 
                 $ext = $image->guessExtension();
                 $file_name = $type.'-'.$form_fieldname.'-'.$item->id.'-'.str_random(10).'.'.$ext;
+                $compressImage = function () use ($image, $w, $form_fieldname) {
+                    try {
+                        return Image::make($image->getRealPath())->setFileInfoFromPath($image->getRealPath())->resize(null, $w, function ($constraint) {
+                            $constraint->aspectRatio();
+                            $constraint->upsize();
+                        })->orientate();
+
+                    } catch(NotReadableException $e) {
+                        Log::debug($e);
+                        $validator = Validator::make([], []);
+                        $validator->errors()->add($form_fieldname, trans('general.unaccepted_image_type', ['mimetype' => $image->getClientMimeType()]));
+
+                        throw new \Illuminate\Validation\ValidationException($validator);
+                    }
+                };
 
                 if ($type === 'asset' && $this->boolean('camera_capture')) {
+                    $upload = $compressImage();
                     $directory = public_path('img');
-                    if (! is_dir($directory)) {
-                        mkdir($directory, 0755, true);
+                    if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
+                        throw new \RuntimeException('Unable to create the image upload directory.');
                     }
+
+                    $file_name = 'asset-camera-'.$item->id.'-'.str_random(10).'.'.$ext;
+                    $upload->save($directory.'/'.$file_name, 85);
 
                     if ($item->{$db_fieldname} && str_starts_with($item->{$db_fieldname}, 'img/')) {
                         $oldImage = public_path($item->{$db_fieldname});
@@ -111,8 +130,6 @@ class ImageUploadRequest extends Request
                         }
                     }
 
-                    $file_name = 'asset-camera-'.$item->id.'-'.str_random(10).'.'.$ext;
-                    $image->move($directory, $file_name);
                     $item->{$db_fieldname} = 'img/'.$file_name;
 
                     return $item;
@@ -136,22 +153,10 @@ class ImageUploadRequest extends Request
                     }
                 } else {
 
-                    try {
-                        $upload = Image::make($image->getRealPath())->setFileInfoFromPath($image->getRealPath())->resize(null, $w, function ($constraint) {
-                            $constraint->aspectRatio();
-                            $constraint->upsize();
-                        })->orientate();
-
-                    } catch(NotReadableException $e) {
-                        Log::debug($e);
-                        $validator = Validator::make([], []);
-                        $validator->errors()->add($form_fieldname, trans('general.unaccepted_image_type', ['mimetype' => $image->getClientMimeType()]));
-
-                        throw new \Illuminate\Validation\ValidationException($validator);
-                    }
+                    $upload = $compressImage();
 
                     // This requires a string instead of an object, so we use ($string)
-                    Storage::disk('public')->put($path.'/'.$file_name, (string) $upload->encode());
+                    Storage::disk('public')->put($path.'/'.$file_name, (string) $upload->encode($ext, 85));
 
                 }
 

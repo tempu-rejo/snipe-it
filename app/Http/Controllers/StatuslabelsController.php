@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\Helper;
+use App\Models\Asset;
 use App\Models\Statuslabel;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\RedirectResponse;
@@ -28,7 +30,17 @@ class StatuslabelsController extends Controller
 
     public function show(Statuslabel $statuslabel) : View | RedirectResponse
     {
-        $this->authorize('view', Statuslabel::class);
+        $user = Auth::user();
+
+        if ($user instanceof User
+            && $user->isNtmClerk()
+            && $user->canAccessNtmClerkInventoryStatus($statuslabel)
+        ) {
+            $this->authorize('index', Asset::class);
+        } else {
+            $this->authorize('view', Statuslabel::class);
+        }
+
         return view('statuslabels.view')->with('statuslabel', $statuslabel);
     }
 

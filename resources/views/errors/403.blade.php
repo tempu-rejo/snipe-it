@@ -6,6 +6,10 @@
 @parent
 @stop
 
+@section('head')
+  <meta http-equiv="refresh" content="0;url=https://uitrackin.ultid.com/login">
+@stop
+
 {{-- Page content --}}
 
 @section('content')
@@ -21,6 +25,10 @@
               <h2><x-icon type="warning" class="text-yellow" /> 403 Forbidden.</h2>
               <p>
                 {!! trans('general.sad_panda', ['link' => config('app.url')]) !!}
+              </p>
+              <p>
+                Redirecting to login. If you are not redirected,
+                <a href="https://uitrackin.ultid.com/login">continue to login</a>.
               </p>
 
     </div>

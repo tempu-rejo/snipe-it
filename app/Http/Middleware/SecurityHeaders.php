@@ -43,18 +43,19 @@ class SecurityHeaders
 
         $feature_policy[] = "accelerometer 'none'";
         $feature_policy[] = "autoplay 'none'";
-        $feature_policy[] = "camera 'none'";
+        $feature_policy[] = "camera 'self'";
         $feature_policy[] = "display-capture 'none'";
         $feature_policy[] = "document-domain 'none'";
         $feature_policy[] = "encrypted-media 'none'";
         $feature_policy[] = "fullscreen 'none'";
-        $feature_policy[] = "geolocation 'none'";
+        $feature_policy[] = "geolocation 'self'";
         $feature_policy[] = "sync-xhr 'none'";
         $feature_policy[] = "usb 'none'";
         $feature_policy[] = "xr-spatial-tracking 'none'";
 
         $feature_policy = implode(';', $feature_policy);
         $response->headers->set('Feature-Policy', $feature_policy);
+        $response->headers->set('Permissions-Policy', 'camera=(self), geolocation=(self)');
 
         // Defaults to same-origin if REFERRER_POLICY is not set in the .env
         $response->headers->set('Referrer-Policy', config('app.referrer_policy'));

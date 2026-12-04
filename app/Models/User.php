@@ -478,6 +478,18 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         return $this->belongsToMany(\App\Models\Group::class, 'users_groups');
     }
 
+    public function isNtmClerk(): bool
+    {
+        return $this->groups->contains('name', 'NTM Clerk');
+    }
+
+    public function canAccessNtmClerkInventoryStatus(Statuslabel $statuslabel): bool
+    {
+        $normalizedName = preg_replace('/[^a-z0-9]/', '', strtolower($statuslabel->name));
+
+        return $normalizedName === 'new';
+    }
+
     /**
      * Establishes the user -> assets relationship
      *

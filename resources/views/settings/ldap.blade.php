@@ -896,6 +896,7 @@
                 $("#tagSearch").removeAttr("disabled");
                 $("#search").removeAttr("disabled");
                 $("#topSearchButton").removeAttr("disabled");
+                $("#scanInventoryTagButton").removeAttr("disabled");
             @endif
 
 

@@ -95,6 +95,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
         <body class="sidebar-mini skin-{{ $snipeSettings->skin!='' ? $snipeSettings->skin : 'blue' }} {{ (session('menu_state')!='open') ? 'sidebar-mini sidebar-collapse' : ''  }}">
         @endif
 
+        @php($isNtmClerk = auth()->user()?->isNtmClerk() ?? false)
 
         <a class="skip-main" href="#main">{{ trans('general.skip_to_main_content') }}</a>
         <div class="wrapper">
@@ -192,7 +193,14 @@ dir="{{ Helper::determineLanguageDirection() }}">
                                                 <label class="sr-only" for="tagSearch">
                                                     {{ trans('general.lookup_by_tag') }}
                                                 </label>
-                                                <input type="text" class="form-control" id="tagSearch" name="assetTag" placeholder="{{ trans('general.lookup_by_tag') }}">
+                                                <div class="input-group">
+                                                    <input type="text" class="form-control" id="tagSearch" name="assetTag" placeholder="{{ trans('general.lookup_by_tag') }}">
+                                                    <span class="input-group-btn">
+                                                        <button type="button" class="btn btn-default" id="scanInventoryTagButton" aria-label="{{ trans('general.scan_inventory_tag') }}" title="{{ trans('general.scan_inventory_tag') }}">
+                                                            <i class="fas fa-barcode" aria-hidden="true"></i>
+                                                        </button>
+                                                    </span>
+                                                </div>
                                                 <input type="hidden" name="topsearch" value="true" id="search">
                                             </div>
                                             <div class="col-xs-1">
@@ -411,14 +419,16 @@ dir="{{ Helper::determineLanguageDirection() }}">
                             @endif
 
 
-                            @can('superadmin')
-                                <li>
-                                    <a href="{{ route('settings.index') }}">
-                                        <x-icon type="admin-settings" />
-                                        <span class="sr-only">{{ trans('general.admin') }}</span>
-                                    </a>
-                                </li>
-                            @endcan
+                            @if (!$isNtmClerk)
+                                @can('superadmin')
+                                    <li>
+                                        <a href="{{ route('settings.index') }}">
+                                            <x-icon type="admin-settings" />
+                                            <span class="sr-only">{{ trans('general.admin') }}</span>
+                                        </a>
+                                    </li>
+                                @endcan
+                            @endif
                         </ul>
                     </div>
                 </nav>
@@ -436,6 +446,36 @@ dir="{{ Helper::determineLanguageDirection() }}">
                 <section class="sidebar">
                     <!-- sidebar menu: : style can be found in sidebar.less -->
                     <ul class="sidebar-menu" data-widget="tree" {{ \App\Helpers\Helper::determineLanguageDirection() == 'rtl' ? 'style="margin-right:12px' : '' }}>
+                       @if ($isNtmClerk)
+                           @php($newStatusNav = \App\Models\Statuslabel::whereRaw('LOWER(name) = ?', ['new'])->first())
+                           <li class="treeview active">
+                               <a href="#">
+                                   <x-icon type="assets" class="fa-fw" />
+                                   <span>{{ trans('general.assets') }}</span>
+                               </a>
+                               <ul class="treeview-menu">
+                                   @can('index', \App\Models\Asset::class)
+                                       @if ($newStatusNav)
+                                           <li{!! (Request::is('statuslabels/'.$newStatusNav->id) ? ' class="active"' : '') !!}>
+                                               <a href="{{ route('statuslabels.show', ['statuslabel' => $newStatusNav->id]) }}">
+                                                   {{ $newStatusNav->name }}
+                                               </a>
+                                           </li>
+                                       @endif
+                                   @endcan
+                                   @can('create', \App\Models\Asset::class)
+                                       <li{!! (Request::is('hardware/create') ? ' class="active"' : '') !!}>
+                                           <a href="{{ route('hardware.create') }}">Create Inventory</a>
+                                       </li>
+                                   @endcan
+                                   @can('index', \App\Models\Asset::class)
+                                       <li{!! (Request::is('maintenances*') ? ' class="active"' : '') !!}>
+                                           <a href="{{ route('maintenances.index') }}">{{ trans('general.asset_maintenances') }}</a>
+                                       </li>
+                                   @endcan
+                               </ul>
+                           </li>
+                       @endif
                         @can('admin')
                             <li {!! (\Request::route()->getName()=='home' ? ' class="active"' : '') !!} class="firstnav">
                                 <a href="{{ route('home') }}">
@@ -444,6 +484,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
                                 </a>
                             </li>
                         @endcan
+                        @if (!$isNtmClerk)
                         @can('index', \App\Models\Asset::class)
                             <li class="treeview{{ ((Request::is('statuslabels/*') || Request::is('hardware*')) ? ' active' : '') }}">
                                 <a href="#">
@@ -605,6 +646,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
                                 </ul>
                             </li>
                         @endcan
+                        @endif
                         @can('view', \App\Models\License::class)
                             <li{!! (Request::is('licenses*') ? ' class="active"' : '') !!}>
                                 <a href="{{ route('licenses.index') }}">
@@ -663,6 +705,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
                             </li>
                         @endcan
 
+                        @if (!$isNtmClerk)
                         @can('backend.interact')
                             <li class="treeview {!! in_array(Request::route()->getName(),App\Helpers\Helper::SettingUrls()) ? ' active': '' !!}">
                                 <a href="#" id="settings">
@@ -687,6 +730,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
                                             </a>
                                         </li>
                                     @endcan
+                                    @endif
 
                                     <li {!! ((Request::is('event-checklists*') || Request::is('event-checklist-templates*')) ? ' class="active"' : '') !!}>
                                         <a href="{{ route('event-checklists.index') }}">
@@ -821,7 +865,6 @@ dir="{{ Helper::determineLanguageDirection() }}">
                                 </a>
                             </li>
                         @endcan
-
 
                     </ul>
                 </section>
@@ -978,6 +1021,28 @@ dir="{{ Helper::determineLanguageDirection() }}">
 
         <!-- end main container -->
 
+        @can('index', \App\Models\Asset::class)
+        <div class="modal fade" id="inventoryTagScannerModal" tabindex="-1" role="dialog"
+             aria-labelledby="inventoryTagScannerTitle" aria-hidden="true">
+            <div class="modal-dialog" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="{{ trans('general.close') }}">&times;</button>
+                        <h4 class="modal-title" id="inventoryTagScannerTitle">{{ trans('general.scan_inventory_tag') }}</h4>
+                    </div>
+                    <div class="modal-body">
+                        <p>{{ trans('general.inventory_tag_scan_help') }}</p>
+                        <div id="inventoryTagScanner" style="width: 100%;"></div>
+                        <div id="inventoryTagScannerError" class="alert alert-warning" role="alert" style="display: none;"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">{{ trans('general.close') }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endcan
+
         <div class="modal modal-danger fade" id="dataConfirmModal" tabindex="-1" role="dialog"
              aria-labelledby="myModalLabel" aria-hidden="true">
             <div class="modal-dialog">
@@ -1031,6 +1096,130 @@ dir="{{ Helper::determineLanguageDirection() }}">
 
         {{-- Javascript files --}}
         <script src="{{ url(mix('js/dist/all.js')) }}" nonce="{{ csrf_token() }}"></script>
+        @can('index', \App\Models\Asset::class)
+        <script src="{{ url('js/dist/html5-qrcode.min.js') }}" nonce="{{ csrf_token() }}"></script>
+        @endcan
+        <script nonce="{{ csrf_token() }}">
+            $(function () {
+                if ($.fn.datepicker) {
+                    $('[data-provide="datepicker"]').datepicker({
+                        todayBtn: 'linked',
+                        todayHighlight: true,
+                    });
+                }
+            });
+        </script>
+        @can('index', \App\Models\Asset::class)
+        <script nonce="{{ csrf_token() }}">
+            $(function () {
+                var lookupForm = document.querySelector('form[action="{{ route('findbytag/hardware') }}"]');
+                var tagInput = document.getElementById('tagSearch');
+                var scanButton = document.getElementById('scanInventoryTagButton');
+                var scannerModal = $('#inventoryTagScannerModal');
+                var scannerError = document.getElementById('inventoryTagScannerError');
+                var scanner = null;
+                var scannerStartPromise = null;
+                var scanHandled = false;
+
+                if (!lookupForm || !tagInput || !scanButton || !scannerModal.length) {
+                    return;
+                }
+
+                function showScannerError(error) {
+                    scannerError.textContent = "{{ trans('general.inventory_tag_scan_error') }}";
+                    scannerError.style.display = 'block';
+                    console.error('Unable to start inventory barcode scanner:', error);
+                }
+
+                async function stopScanner() {
+                    if (!scanner) {
+                        return;
+                    }
+
+                    var activeScanner = scanner;
+                    if (activeScanner.isScanning) {
+                        await activeScanner.stop();
+                    }
+                    activeScanner.clear();
+                    if (scanner === activeScanner) {
+                        scanner = null;
+                    }
+                }
+
+                async function startScanner() {
+                    scannerError.style.display = 'none';
+                    scannerError.textContent = '';
+                    scanHandled = false;
+
+                    if (!window.Html5Qrcode) {
+                        showScannerError(new Error('Barcode scanner library is unavailable.'));
+                        return;
+                    }
+
+                    try {
+                        scanner = new Html5Qrcode('inventoryTagScanner');
+                        scannerStartPromise = scanner.start(
+                            { facingMode: 'environment' },
+                            { fps: 10 },
+                            async function (decodedText) {
+                                if (scanHandled) {
+                                    return;
+                                }
+
+                                scanHandled = true;
+                                tagInput.value = decodedText.trim();
+
+                                try {
+                                    await stopScanner();
+                                } catch (error) {
+                                    console.error('Unable to stop inventory barcode scanner:', error);
+                                }
+
+                                scannerModal.modal('hide');
+                                if (tagInput.value !== '') {
+                                    if (typeof lookupForm.requestSubmit === 'function') {
+                                        lookupForm.requestSubmit();
+                                    } else {
+                                        lookupForm.submit();
+                                    }
+                                }
+                            },
+                            function () {}
+                        );
+                        await scannerStartPromise;
+                    } catch (error) {
+                        showScannerError(error);
+                        if (scanner && !scanner.isScanning) {
+                            try {
+                                scanner.clear();
+                            } catch (clearError) {
+                                console.error('Unable to clear inventory barcode scanner:', clearError);
+                            }
+                            scanner = null;
+                        }
+                    } finally {
+                        scannerStartPromise = null;
+                    }
+                }
+
+                scannerModal.on('shown.bs.modal', startScanner);
+                scannerModal.on('hidden.bs.modal', async function () {
+                    try {
+                        if (scannerStartPromise) {
+                            await scannerStartPromise;
+                        }
+                        await stopScanner();
+                    } catch (error) {
+                        console.error('Unable to stop inventory barcode scanner:', error);
+                    }
+                });
+
+                scanButton.addEventListener('click', function () {
+                    scannerModal.modal('show');
+                });
+            });
+        </script>
+        @endcan
         <script src="{{ url('js/select2/i18n/'.Helper::mapBackToLegacyLocale(app()->getLocale()).'.js') }}"></script>
 
         <!-- v5-beta: This pGenerator call must remain here for v5 - until fixed - so that the JS password generator works for the user create modal. -->

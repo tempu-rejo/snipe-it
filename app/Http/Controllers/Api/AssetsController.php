@@ -568,6 +568,10 @@ class AssetsController extends Controller
             'assets.serial',
         ])->with('model', 'assetstatus', 'assignedTo')->NotArchived();
 
+        if ($request->filled('status_id')) {
+            $assets->where('assets.status_id', '=', $request->input('status_id'));
+        }
+
         // Handle asset status type filtering for both parameter names
         $statusType = $request->input('assetStatusType') ?: $request->input('asset_status_type');
         if ($statusType) {

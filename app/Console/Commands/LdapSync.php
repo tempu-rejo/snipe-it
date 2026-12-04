@@ -302,10 +302,6 @@ class LdapSync extends Command
             if($ldap_map["dept"]  != null){
                 $user->department_id = $department->id;
             }
-            if($ldap_map["location"] != null){
-                $user->location_id = $location?->id;
-            }
-
             if($ldap_map["manager"] != null){
                 if($item['manager'] != null) {
                     // Check Cache first
@@ -413,18 +409,7 @@ class LdapSync extends Command
             already-existing accounts will be however the administrator has set them */
 
 
-            if ($item['ldap_location_override'] == true) {
-                $user->location_id = $item['location_id'];
-            } elseif ((isset($location)) && (!empty($location))) {
-                if ((is_array($location)) && (array_key_exists('id', $location))) {
-                    $user->location_id = $location['id'];
-                } elseif (is_object($location)) {
-                    $user->location_id = $location->id; //THIS is the magic line, this should do it.
-                }
-            }
-            // TODO - should we be NULLING locations if $location is really `null`, and that's what we came up with?
-            // will that conflict with any overriding setting that the user set? Like, if they moved someone from
-            // the 'null' location to somewhere, we wouldn't want to try to override that, right?
+            $this->applyUserLocation($user, $item, $location, $default_location);
             $location = null;
             $user->ldap_import = 1;
 
@@ -473,6 +458,17 @@ class LdapSync extends Command
             $this->info(json_encode($json_summary));
         } else {
             return $summary;
+        }
+    }
+
+    protected function applyUserLocation(User $user, array $item, ?Location $location, ?Location $defaultLocation): void
+    {
+        if ($item['ldap_location_override'] == true) {
+            $user->location_id = $item['location_id'];
+        } elseif (isset($item['location']) && trim((string) $item['location']) !== '') {
+            $user->location_id = $location?->id;
+        } elseif ($item['createorupdate'] === 'created' && $defaultLocation) {
+            $user->location_id = $defaultLocation->id;
         }
     }
 }

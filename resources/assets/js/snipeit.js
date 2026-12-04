@@ -6,6 +6,11 @@
 
 require('./bootstrap');
 
+if ($.fn.datepicker) {
+    $.fn.datepicker.defaults.todayBtn = 'linked';
+    $.fn.datepicker.defaults.todayHighlight = true;
+}
+
 /**
  * Module containing core application logic.
  * @param  {jQuery} $        Insulated jQuery object
@@ -180,6 +185,7 @@ $(function () {
              */
             placeholder: '',
             allowClear: true,
+             minimumInputLength: 0,
             language: $('meta[name="language"]').attr('content'),
             dir: $('meta[name="language-direction"]').attr('content'),
             

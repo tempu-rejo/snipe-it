@@ -46,12 +46,14 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\AssetCountForSidebar::class,
             \Illuminate\Session\Middleware\AuthenticateSession::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\RestrictNtmClerkAccess::class,
         ],
 
         'api' => [
             'auth:api',
             \App\Http\Middleware\CheckLocale::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\RestrictNtmClerkAccess::class,
         ],
 
         'health' => [

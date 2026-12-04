@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Models\ToolTransaction;
 use App\Models\ToolTransactionItem;
 use App\Models\StatusLabel;
+use App\Models\User;
 use App\Models\EventChecklist;
 use App\Models\EventChecklistSubmission;
 use App\Services\EventChecklistService;
@@ -80,7 +81,7 @@ class AssetMaintenancesController extends Controller
         $assetMaintenanceType = [
                                     '' => 'Select an asset maintenance type',
                                 ] + AssetMaintenance::getImprovementOptions();
-        $assetMaintenanceTypes = $this->maintenanceStatusLabels();
+        $assetMaintenanceTypes = $this->visibleMaintenanceStatusLabels();
         // Mark the selected asset, if it came in
 
         return view('asset_maintenances/edit')
@@ -274,14 +275,30 @@ class AssetMaintenancesController extends Controller
         // Prepare Improvement Type List
         $assetMaintenanceType = ['' => 'Select an improvement type'] + AssetMaintenance::getImprovementOptions();
         $maintenanceStatusId = optional($this->maintenanceStatus($maintenance->asset_maintenance_type))->id;
+        $checklistSubmission = $this->checklistSubmissionForMaintenance($maintenance, $maintenanceStatusId);
+        $eventChecklists = EventChecklist::with('template')
+            ->where('to_status_id', $maintenanceStatusId)
+            ->whereNull('category_id')
+            ->get();
+
+        if ($checklistSubmission?->checklist
+            && ! $eventChecklists->contains('id', $checklistSubmission->checklist->id)
+        ) {
+            $eventChecklists->push($checklistSubmission->checklist);
+        }
+
+        $eventChecklistValues = $checklistSubmission?->checklist
+            ? [$checklistSubmission->event_checklist_id => ($checklistSubmission->rows ?? [])]
+            : [];
 
         return view('asset_maintenances/edit')
                    ->with('selectedAsset', null)
                    ->with('suppliers', Supplier::orderBy('name')->get(['id', 'name']))
                    ->with('assetMaintenanceType', $assetMaintenanceType)
-                   ->with('assetMaintenanceTypes', $this->maintenanceStatusLabels())
-                   ->with('eventChecklists', EventChecklist::with('template')->where('to_status_id', $maintenanceStatusId)
-                       ->whereNull('category_id')->get())
+                   ->with('assetMaintenanceTypes', $this->visibleMaintenanceStatusLabels())
+                   ->with('eventChecklists', $eventChecklists)
+                   ->with('eventChecklistSubmission', $checklistSubmission)
+                   ->with('eventChecklistValues', $eventChecklistValues)
                    ->with('item', $maintenance);
     }
 
@@ -309,7 +326,6 @@ class AssetMaintenancesController extends Controller
             return static::getInsufficientPermissionsRedirect();
         }
 
-        $wasCompleted = $maintenance->is_warranty; // Using is_warranty as completed flag
         $asset = Asset::find($request->input('asset_id'));
 
         if (!$asset) {
@@ -323,7 +339,9 @@ class AssetMaintenancesController extends Controller
 
         $checklistService = app(EventChecklistService::class);
         $oldStatusId = (int) $asset->status_id;
-        $checklist = $checklistService->forStatus($asset, $maintenanceStatus->id);
+        $checklistSubmission = $this->checklistSubmissionForMaintenance($maintenance, (int) $maintenanceStatus->id);
+        $checklist = $checklistSubmission?->checklist
+            ?? $checklistService->forStatus($asset, (int) $maintenanceStatus->id);
 
         if ($checklist && $checklistService->hasResponses(
             $checklist,
@@ -391,7 +409,7 @@ class AssetMaintenancesController extends Controller
         if ($maintenance->save()) {
 
             // If maintenance is marked as completed (using is_warranty as completed flag), update asset status to in-checking
-            if ($maintenance->is_warranty && !$wasCompleted && $asset) {
+            if ($maintenance->is_warranty && $asset) {
                 $inCheckingStatus = $this->inCheckingStatus();
                 
                 if ($inCheckingStatus) {
@@ -401,7 +419,17 @@ class AssetMaintenancesController extends Controller
 
             }
 
-            if ($checklist && $checklistService->hasResponses(
+            if ($checklist && $checklistSubmission
+                && ($request->has('event_checklist_submission_id')
+                    || $request->has('event_checklist_rows')
+                    || $request->hasFile('event_checklist_files'))
+            ) {
+                $checklistService->updateSubmission(
+                    $checklistSubmission,
+                    $request->input('event_checklist_rows'),
+                    $request->file('event_checklist_files')
+                );
+            } elseif ($checklist && $checklistService->hasResponses(
                 $checklist,
                 $request->input('event_checklist_rows'),
                 $request->file('event_checklist_files')
@@ -447,6 +475,45 @@ class AssetMaintenancesController extends Controller
             ->get()
             ->sortBy(fn (StatusLabel $status) => $status->name)
             ->values();
+    }
+
+    private function visibleMaintenanceStatusLabels()
+    {
+        $statusLabels = $this->maintenanceStatusLabels();
+        $user = Auth::user();
+
+        if (! ($user instanceof User) || ! $user->isNtmClerk()) {
+            return $statusLabels;
+        }
+
+        $vendorRepairStatus = $this->maintenanceStatus('IN Repair – Vendor');
+
+        return $vendorRepairStatus
+            ? $statusLabels->where('id', $vendorRepairStatus->id)->values()
+            : collect();
+    }
+
+    private function checklistSubmissionForMaintenance(
+        AssetMaintenance $maintenance,
+        ?int $toStatusId
+    ): ?EventChecklistSubmission {
+        $with = ['checklist.fromStatus', 'checklist.toStatus', 'checklist.template'];
+        $submission = EventChecklistSubmission::with($with)
+            ->where('asset_maintenance_id', $maintenance->id)
+            ->latest('id')
+            ->first();
+
+        if ($submission || ! $toStatusId) {
+            return $submission;
+        }
+
+        return EventChecklistSubmission::with($with)
+            ->whereNull('asset_maintenance_id')
+            ->where('asset_id', $maintenance->asset_id)
+            ->where('to_status_id', $toStatusId)
+            ->where('created_at', '>=', $maintenance->created_at)
+            ->latest('id')
+            ->first();
     }
 
     private function maintenanceStatus(?string $name): ?StatusLabel

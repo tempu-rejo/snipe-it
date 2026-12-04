@@ -168,7 +168,11 @@ use Carbon\Carbon;
                     <div class="col-md-12">
                       <h4>{{ $submission->checklist?->name ?? 'Event Checklist' }}</h4>
                       <p class="text-muted">
-                        {{ $submission->created_at?->format('Y-m-d H:i') }}
+                        <strong>{{ trans('general.created_at') }}:</strong>
+                        {{ Helper::getFormattedDateObject($submission->created_at, 'datetime', false) }}
+                        &mdash;
+                        <strong>{{ trans('general.updated_at') }}:</strong>
+                        {{ Helper::getFormattedDateObject($submission->updated_at, 'datetime', false) }}
                         @if ($submission->submitter)
                           &mdash; {{ $submission->submitter->present()->fullName() }}
                         @endif

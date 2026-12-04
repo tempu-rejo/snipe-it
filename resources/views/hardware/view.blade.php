@@ -1478,7 +1478,11 @@
                                             <div class="box box-default">
                                                 <div class="box-header with-border">
                                                     <h3 class="box-title">{{ $submission->checklist?->name ?? 'Event checklist' }}</h3>
-                                                    <span class="pull-right text-muted">{{ $submission->created_at?->format('Y-m-d H:i') }}</span>
+                                                    <span class="pull-right text-muted">
+                                                        {{ trans('general.created_at') }}: {{ Helper::getFormattedDateObject($submission->created_at, 'datetime', false) }}
+                                                        &middot;
+                                                        {{ trans('general.updated_at') }}: {{ Helper::getFormattedDateObject($submission->updated_at, 'datetime', false) }}
+                                                    </span>
                                                 </div>
                                                 <div class="box-body">
                                                     <p>

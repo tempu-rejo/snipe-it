@@ -10,9 +10,11 @@ use App\Http\Transformers\StatuslabelsTransformer;
 use App\Models\Asset;
 use App\Models\Setting;
 use App\Models\Statuslabel;
+use App\Models\User;
 use Illuminate\Http\Request;
 use App\Http\Transformers\PieChartTransformer;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Auth;
 
 class StatuslabelsController extends Controller
 {
@@ -394,6 +396,10 @@ class StatuslabelsController extends Controller
 
         $this->authorize('view.selectlists');
         $statuslabels = Statuslabel::orderBy('default_label', 'desc')->orderBy('name', 'asc')->orderBy('deployable', 'desc');
+
+        if (($user = Auth::user()) instanceof User && $user->isNtmClerk()) {
+            $statuslabels->whereRaw('LOWER(name) = ?', ['new']);
+        }
 
         if ($request->filled('search')) {
             $statuslabels = $statuslabels->where('name', 'LIKE', '%'.$request->get('search').'%');

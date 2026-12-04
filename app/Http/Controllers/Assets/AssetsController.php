@@ -24,6 +24,7 @@ use App\View\Label;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Crypt;
@@ -82,11 +83,21 @@ class AssetsController extends Controller
     public function create(Request $request) : View
     {
         $this->authorize('create', Asset::class);
+        $statuslabelList = Helper::statusLabelList();
+        $item = new Asset();
+
+        if (($user = Auth::user()) instanceof User && $user->isNtmClerk()) {
+            $newStatus = Statuslabel::whereRaw('LOWER(name) = ?', ['new'])->firstOrFail();
+            $statuslabelList = [$newStatus->id => $newStatus->name];
+            $item->status_id = $newStatus->id;
+        }
+
         $view = view('hardware/edit')
-            ->with('statuslabel_list', Helper::statusLabelList())
-            ->with('item', new Asset)
+            ->with('statuslabel_list', $statuslabelList)
+            ->with('item', $item)
             ->with('statuslabel_types', Helper::statusTypeList())
-            ->with('eventChecklists', EventChecklist::with(['fromStatus', 'toStatus', 'template'])->orderBy('id')->get());
+            ->with('eventChecklists', EventChecklist::with(['fromStatus', 'toStatus', 'template'])->orderBy('id')->get())
+            ->with('checklistFromStatusId', '');
 
         if ($request->filled('model_id')) {
             $selected_model = AssetModel::find($request->input('model_id'));
@@ -123,7 +134,20 @@ class AssetsController extends Controller
         $sourceField = $customFields->first(
             fn ($field) => strcasecmp(trim($field->name), 'Source') === 0
         );
-        $deviceType = $request->input($deviceTypeField?->db_column ?? '_snipeit_device_type_2');
+        $deviceType = $request->input($deviceTypeField?->db_column);
+        if ((!is_string($deviceType) || trim($deviceType) === '') && $deviceTypeField && $model) {
+            $deviceType = $deviceTypeField->defaultValue($model->id);
+        }
+        $deviceType = collect(['Personal', 'IT Devices'])
+            ->first(fn ($supportedType) => is_string($deviceType)
+                && strcasecmp(trim($deviceType), $supportedType) === 0);
+
+        if (!is_string($deviceType)) {
+            return redirect()->back()->withInput()->withErrors([
+                $deviceTypeField?->db_column ?? 'model_id' => 'Select a valid Device Type: Personal or IT Devices.',
+            ]);
+        }
+
         $source = $request->input($sourceField?->db_column ?? '_snipeit_source_3');
         $newStatusId = (int) $request->input('status_id');
         $checklistAsset = new Asset();
@@ -316,6 +340,11 @@ class AssetsController extends Controller
     {
         $this->authorize($asset);
         $statuslabelList = Helper::statusLabelList();
+        if (($user = Auth::user()) instanceof User && $user->isNtmClerk()) {
+            $newStatus = Statuslabel::whereRaw('LOWER(name) = ?', ['new'])->firstOrFail();
+            $statuslabelList = [$newStatus->id => $newStatus->name];
+        }
+
         $maintenanceOnlyStatusIds = array_keys(array_filter(
             $statuslabelList,
             static function ($statusName): bool {
@@ -343,7 +372,10 @@ class AssetsController extends Controller
             ->with('statuslabel_types', Helper::statusTypeList())
             ->with('eventChecklists', EventChecklist::with(['fromStatus', 'toStatus', 'template'])->orderBy('id')->get())
             ->with('eventChecklistSubmission', $eventChecklistSubmission)
-            ->with('eventChecklistValues', $eventChecklistValues);
+            ->with('eventChecklistValues', $eventChecklistValues)
+            ->with('allowSameStatusChecklist', Statuslabel::whereKey($asset->status_id)
+                ->whereRaw('LOWER(name) = ?', ['new'])
+                ->exists());
     }
 
 
@@ -414,6 +446,7 @@ class AssetsController extends Controller
         $statusChanged = $newStatusId !== $oldStatusId;
         $checklistSubmission = null;
         $checklist = null;
+        $recordSameStatusChecklist = false;
 
         if ($statusChanged) {
             $checklist = $model && $newStatusId
@@ -439,6 +472,17 @@ class AssetsController extends Controller
             }
 
             $checklist = $checklistSubmission->checklist;
+        } elseif ($oldStatusId === $newStatusId
+            && Statuslabel::whereKey($oldStatusId)->whereRaw('LOWER(name) = ?', ['new'])->exists()) {
+            $candidateChecklist = $checklistService->forStatus($asset, $oldStatusId, $oldStatusId);
+            $submittedChecklistRows = $request->input('event_checklist_rows', []);
+
+            if ($candidateChecklist
+                && is_array($submittedChecklistRows)
+                && array_key_exists((string) $candidateChecklist->id, $submittedChecklistRows)) {
+                $checklist = $candidateChecklist;
+                $recordSameStatusChecklist = true;
+            }
         }
 
         if ($checklist) {
@@ -577,6 +621,16 @@ class AssetsController extends Controller
                 $checklistService->updateSubmission(
                     $checklistSubmission,
                     $request->input('event_checklist_rows'),
+                    $request->file('event_checklist_files')
+                );
+            } elseif ($recordSameStatusChecklist && $checklist) {
+                $checklistService->record(
+                    $checklist,
+                    $asset,
+                    $oldStatusId,
+                    $newStatusId,
+                    $request->input('event_checklist_rows'),
+                    auth()->id(),
                     $request->file('event_checklist_files')
                 );
             }
@@ -819,9 +873,16 @@ class AssetsController extends Controller
         $cloned->serial = '';
         $cloned->assigned_to = '';
         $cloned->deleted_at = '';
+        $statuslabelList = Helper::statusLabelList();
+
+        if (($user = Auth::user()) instanceof User && $user->isNtmClerk()) {
+            $newStatus = Statuslabel::whereRaw('LOWER(name) = ?', ['new'])->firstOrFail();
+            $statuslabelList = [$newStatus->id => $newStatus->name];
+            $cloned->status_id = $newStatus->id;
+        }
 
         return view('hardware/edit')
-            ->with('statuslabel_list', Helper::statusLabelList())
+            ->with('statuslabel_list', $statuslabelList)
             ->with('statuslabel_types', Helper::statusTypeList())
             ->with('item', $cloned)
             ->with('eventChecklists', EventChecklist::with(['fromStatus', 'toStatus', 'template'])->orderBy('id')->get())

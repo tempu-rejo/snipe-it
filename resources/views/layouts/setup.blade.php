@@ -119,6 +119,16 @@
           
         {{-- Javascript files --}}
           <script src="{{ url('js/dist/all.js') }}" nonce="{{ csrf_token() }}"></script>
+         <script nonce="{{ csrf_token() }}">
+             $(function () {
+                 if ($.fn.datepicker) {
+                     $('[data-provide="datepicker"]').datepicker({
+                         todayBtn: 'linked',
+                         todayHighlight: true,
+                     });
+                 }
+             });
+         </script>
 
         <script nonce="{{ csrf_token() }}">
             $(function () {

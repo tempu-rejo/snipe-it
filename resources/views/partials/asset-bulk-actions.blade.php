@@ -32,6 +32,9 @@
                 <option value="delete">{{ trans('button.delete') }}</option>
             @endcan
             <option value="labels" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=l" : ''}}>{{ trans_choice('button.generate_labels', 2) }}</option>
+            @if(isset($statuslabel) && strtolower(trim($statuslabel->name)) === 'new')
+                <option value="print_receipt">{{ trans('button.print_receipt') }}</option>
+            @endif
         @endif
     </select>
 
