@@ -33,7 +33,11 @@
                             <div class="col-md-9">
                                 <div class="input-group date col-md-11 required" data-date-format="yyyy-mm-dd">
                                     <input type="text" class="form-control" name="asset_tag" id="asset_tag" value="{{ old('asset_tag') }}">
-
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn btn-default js-inventory-tag-scanner" id="scanAuditInventoryTagButton" data-scan-target="#asset_tag" aria-label="{{ trans('general.scan_inventory_tag') }}" title="{{ trans('general.scan_inventory_tag') }}">
+                                            <i class="fas fa-barcode" aria-hidden="true"></i>
+                                        </button>
+                                    </span>
                                 </div>
                                 {!! $errors->first('asset_tag', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
                             </div>
@@ -154,7 +158,7 @@
                     if (data.status == 'success') {
                         $('#audited tbody').prepend("<tr class='success'><td>" + data.payload.asset_tag + "</td><td>" + data.messages + "</td><td><i class='fas fa-check text-success' style='font-size:18px;'></i></td></tr>");
 
-                        @if ($user->enable_sounds)
+                        @if (auth()->user()?->enable_sounds)
                         var audio = new Audio('{{ config('app.url') }}/sounds/success.mp3');
                         audio.play()
                         @endif
@@ -178,7 +182,7 @@
         });
 
         function handleAuditFail (data) {
-            @if ($user->enable_sounds)
+            @if (auth()->user()?->enable_sounds)
             var audio = new Audio('{{ config('app.url') }}/sounds/error.mp3');
             audio.play()
             @endif

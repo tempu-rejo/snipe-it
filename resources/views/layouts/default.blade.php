@@ -196,7 +196,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
                                                 <div class="input-group">
                                                     <input type="text" class="form-control" id="tagSearch" name="assetTag" placeholder="{{ trans('general.lookup_by_tag') }}">
                                                     <span class="input-group-btn">
-                                                        <button type="button" class="btn btn-default" id="scanInventoryTagButton" aria-label="{{ trans('general.scan_inventory_tag') }}" title="{{ trans('general.scan_inventory_tag') }}">
+                                                        <button type="button" class="btn btn-default js-inventory-tag-scanner" id="scanInventoryTagButton" data-scan-target="#tagSearch" data-scan-submit="true" aria-label="{{ trans('general.scan_inventory_tag') }}" title="{{ trans('general.scan_inventory_tag') }}">
                                                             <i class="fas fa-barcode" aria-hidden="true"></i>
                                                         </button>
                                                     </span>
@@ -980,7 +980,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
 
                 <div class="1hidden-xs pull-left">
                     <div class="pull-left" >
-                        <a target="_blank" href="" rel="noopener">UI-Assets</a> is IT Asset Management Software. For further support, please contact <!--<x-icon type="heart" style="color: #a94442; font-size: 10px" />
+                        <a target="_blank" href="" rel="noopener">UI-TrackIN (IT)</a> is IT Asset Management Software. For further support, please contact <!--<x-icon type="heart" style="color: #a94442; font-size: 10px" />
                             <span class="sr-only">love</span>--><a href="mailto:idhelp@universalleaf.com" rel="noopener">ID IT </a>.
                     </div>
                     <div class="pull-right">
@@ -1021,7 +1021,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
 
         <!-- end main container -->
 
-        @can('index', \App\Models\Asset::class)
+        @canany(['index', 'audit'], \App\Models\Asset::class)
         <div class="modal fade" id="inventoryTagScannerModal" tabindex="-1" role="dialog"
              aria-labelledby="inventoryTagScannerTitle" aria-hidden="true">
             <div class="modal-dialog" role="document">
@@ -1041,7 +1041,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
                 </div>
             </div>
         </div>
-        @endcan
+        @endcanany
 
         <div class="modal modal-danger fade" id="dataConfirmModal" tabindex="-1" role="dialog"
              aria-labelledby="myModalLabel" aria-hidden="true">
@@ -1096,9 +1096,9 @@ dir="{{ Helper::determineLanguageDirection() }}">
 
         {{-- Javascript files --}}
         <script src="{{ url(mix('js/dist/all.js')) }}" nonce="{{ csrf_token() }}"></script>
-        @can('index', \App\Models\Asset::class)
+        @canany(['index', 'audit'], \App\Models\Asset::class)
         <script src="{{ url('js/dist/html5-qrcode.min.js') }}" nonce="{{ csrf_token() }}"></script>
-        @endcan
+        @endcanany
         <script nonce="{{ csrf_token() }}">
             $(function () {
                 if ($.fn.datepicker) {
@@ -1109,19 +1109,19 @@ dir="{{ Helper::determineLanguageDirection() }}">
                 }
             });
         </script>
-        @can('index', \App\Models\Asset::class)
+        @canany(['index', 'audit'], \App\Models\Asset::class)
         <script nonce="{{ csrf_token() }}">
             $(function () {
-                var lookupForm = document.querySelector('form[action="{{ route('findbytag/hardware') }}"]');
-                var tagInput = document.getElementById('tagSearch');
-                var scanButton = document.getElementById('scanInventoryTagButton');
+                var scanButtons = document.querySelectorAll('.js-inventory-tag-scanner');
                 var scannerModal = $('#inventoryTagScannerModal');
                 var scannerError = document.getElementById('inventoryTagScannerError');
                 var scanner = null;
                 var scannerStartPromise = null;
                 var scanHandled = false;
+                var activeTagInput = null;
+                var activeForm = null;
 
-                if (!lookupForm || !tagInput || !scanButton || !scannerModal.length) {
+                if (!scanButtons.length || !scannerModal.length) {
                     return;
                 }
 
@@ -1151,6 +1151,11 @@ dir="{{ Helper::determineLanguageDirection() }}">
                     scannerError.textContent = '';
                     scanHandled = false;
 
+                    if (!activeTagInput || !activeTagInput.isConnected) {
+                        showScannerError(new Error('Inventory tag input is unavailable.'));
+                        return;
+                    }
+
                     if (!window.Html5Qrcode) {
                         showScannerError(new Error('Barcode scanner library is unavailable.'));
                         return;
@@ -1167,7 +1172,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
                                 }
 
                                 scanHandled = true;
-                                tagInput.value = decodedText.trim();
+                                activeTagInput.value = decodedText.trim();
 
                                 try {
                                     await stopScanner();
@@ -1176,11 +1181,12 @@ dir="{{ Helper::determineLanguageDirection() }}">
                                 }
 
                                 scannerModal.modal('hide');
-                                if (tagInput.value !== '') {
-                                    if (typeof lookupForm.requestSubmit === 'function') {
-                                        lookupForm.requestSubmit();
+                                activeTagInput.focus();
+                                if (activeForm && activeTagInput.value !== '') {
+                                    if (typeof activeForm.requestSubmit === 'function') {
+                                        activeForm.requestSubmit();
                                     } else {
-                                        lookupForm.submit();
+                                        activeForm.submit();
                                     }
                                 }
                             },
@@ -1214,12 +1220,19 @@ dir="{{ Helper::determineLanguageDirection() }}">
                     }
                 });
 
-                scanButton.addEventListener('click', function () {
-                    scannerModal.modal('show');
+                scanButtons.forEach(function (scanButton) {
+                    scanButton.addEventListener('click', function () {
+                        activeTagInput = document.querySelector(scanButton.dataset.scanTarget);
+                        activeForm = scanButton.dataset.scanSubmit === 'true'
+                            ? scanButton.closest('form')
+                            : null;
+
+                        scannerModal.modal('show');
+                    });
                 });
             });
         </script>
-        @endcan
+        @endcanany
         <script src="{{ url('js/select2/i18n/'.Helper::mapBackToLegacyLocale(app()->getLocale()).'.js') }}"></script>
 
         <!-- v5-beta: This pGenerator call must remain here for v5 - until fixed - so that the JS password generator works for the user create modal. -->

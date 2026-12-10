@@ -29,7 +29,7 @@ class ConsumablesController extends Controller
         $this->authorize('index', Consumable::class);
 
         $consumables = Consumable::with('company', 'location', 'category', 'supplier', 'manufacturer')
-            ->withCount('users as consumables_users_count');
+            ->withCount('consumableAssignments as consumables_users_count');
 
         if ($request->filled('search')) {
             $consumables = $consumables->TextSearch(e($request->input('search')));
@@ -292,6 +292,7 @@ class ConsumablesController extends Controller
                     'consumable_id' => $consumable->id,
                     'created_by' => $user->id,
                     'assigned_to' => $request->input('assigned_to'),
+                    'assigned_type' => User::class,
                     'note' => $request->input('note'),
                 ]
             );

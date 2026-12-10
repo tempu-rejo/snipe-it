@@ -6,10 +6,12 @@ use App\Events\CheckoutableCheckedOut;
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 use App\Models\Consumable;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Http\Request;
 use \Illuminate\Contracts\View\View;
 use \Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 class ConsumableCheckoutController extends Controller
 {
@@ -80,32 +82,44 @@ class ConsumableCheckoutController extends Controller
             return redirect()->route('consumables.index')->with('error', trans('admin/consumables/message.checkout.unavailable', ['requested' => $quantity, 'remaining' => $consumable->numRemaining() ]));
         }
 
-        $admin_user = auth()->user();
-        $assigned_to = e($request->input('assigned_to'));
+        $checkoutToType = $request->input('checkout_to_type', 'user');
+        $targetId = $checkoutToType === 'location'
+            ? $request->input('assigned_location')
+            : $request->input('assigned_user', $request->input('assigned_to'));
+        $target = match ($checkoutToType) {
+            'location' => Location::find($targetId),
+            'user' => User::find($targetId),
+            default => null,
+        };
 
-        // Check if the user exists
-        if (is_null($user = User::find($assigned_to))) {
-            // Redirect to the consumable management page with error
-            return redirect()->route('consumables.checkout.show', $consumable)->with('error', trans('admin/consumables/message.checkout.user_does_not_exist'))->withInput();
+        if (!$target) {
+            $error = $checkoutToType === 'location'
+                ? trans('admin/locations/message.does_not_exist')
+                : trans('admin/consumables/message.checkout.user_does_not_exist');
+
+            return redirect()->route('consumables.checkout.show', $consumable)->with('error', $error)->withInput();
         }
 
-        // Update the consumable data
-        $consumable->assigned_to = e($request->input('assigned_to'));
-
         for ($i = 0; $i < $quantity; $i++){
-        $consumable->users()->attach($consumable->id, [
-            'consumable_id' => $consumable->id,
-            'created_by' => $admin_user->id,
-            'assigned_to' => e($request->input('assigned_to')),
-            'note' => $request->input('note'),
-        ]);
+            DB::table('consumables_users')->insert([
+                'consumable_id' => $consumable->id,
+                'created_by' => auth()->id(),
+                'assigned_to' => $target->id,
+                'assigned_type' => $target::class,
+                'note' => $request->input('note'),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
 
         $consumable->checkout_qty = $quantity;
-        event(new CheckoutableCheckedOut($consumable, $user, auth()->user(), $request->input('note')));
+        event(new CheckoutableCheckedOut($consumable, $target, auth()->user(), $request->input('note')));
 
-        $request->request->add(['checkout_to_type' => 'user']);
-        $request->request->add(['assigned_user' => $user->id]);
+        $request->merge([
+            'checkout_to_type' => $checkoutToType,
+            'assigned_user' => $checkoutToType === 'user' ? $target->id : null,
+            'assigned_location' => $checkoutToType === 'location' ? $target->id : null,
+        ]);
 
         session()->put(['redirect_option' => $request->get('redirect_option'), 'checkout_to_type' => $request->get('checkout_to_type')]);
 
