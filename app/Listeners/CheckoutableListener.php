@@ -62,8 +62,10 @@ class CheckoutableListener
             $adminCcEmailsArray = array_map('trim', explode(',', $adminCcEmail));
         }
         $ccEmails = array_filter($adminCcEmailsArray);
+        $alertEmails = $this->getAlertEmails($settings);
         $mailable = $this->getCheckoutMailType($event, $acceptance);
         $notifiable = $this->getNotifiables($event);
+        $emailRecipients = $this->getEmailRecipients($notifiable, $alertEmails);
 
         if ($event->checkedOutTo->locale) {
             $mailable->locale($event->checkedOutTo->locale);
@@ -75,13 +77,14 @@ class CheckoutableListener
              * 1. The asset requires acceptance
              * 2. The item has a EULA
              * 3. The item should send an email at check-in/check-out
+             * 4. Alert email recipients are configured
              */
 
             if ($event->checkoutable->requireAcceptance() || $event->checkoutable->getEula() ||
-                $this->checkoutableShouldSendEmail($event)) {
+                $this->checkoutableShouldSendEmail($event) || ! empty($alertEmails)) {
                 Log::info('Sending checkout email, Locale: ' . ($event->checkedOutTo->locale ?? 'default'));
-                if (!empty($notifiable)) {
-                    Mail::to($notifiable)->cc($ccEmails)->send($mailable);
+                if (! empty($emailRecipients)) {
+                    Mail::to($emailRecipients)->cc($ccEmails)->send($mailable);
                 } elseif (!empty($ccEmails)) {
                     Mail::cc($ccEmails)->send($mailable);
                 }
@@ -160,8 +163,10 @@ class CheckoutableListener
             $adminCcEmailsArray = array_map('trim', explode(',', $adminCcEmail));
         }
         $ccEmails = array_filter($adminCcEmailsArray);
+        $alertEmails = $this->getAlertEmails($settings);
         $mailable =  $this->getCheckinMailType($event);
         $notifiable = $this->getNotifiables($event);
+        $emailRecipients = $this->getEmailRecipients($notifiable, $alertEmails);
         if ($event->checkedOutTo?->locale) {
             $mailable->locale($event->checkedOutTo->locale);
         }
@@ -172,12 +177,13 @@ class CheckoutableListener
              * 1. The asset requires acceptance
              * 2. The item has a EULA
              * 3. The item should send an email at check-in/check-out
+             * 4. Alert email recipients are configured
              */
                 if ($event->checkoutable->requireAcceptance() || $event->checkoutable->getEula() ||
-                    $this->checkoutableShouldSendEmail($event)) {
+                    $this->checkoutableShouldSendEmail($event) || ! empty($alertEmails)) {
                     Log::info('Sending checkin email, Locale: ' . ($event->checkedOutTo->locale ?? 'default'));
-                    if (!empty($notifiable)) {
-                        Mail::to($notifiable)->cc($ccEmails)->send($mailable);
+                    if (! empty($emailRecipients)) {
+                        Mail::to($emailRecipients)->cc($ccEmails)->send($mailable);
                     } elseif (!empty($ccEmails)){
                         Mail::cc($ccEmails)->send($mailable);
                     }
@@ -337,6 +343,27 @@ class CheckoutableListener
             return $event->checkedOutTo?->email ?? '';
         }
     }
+
+    private function getAlertEmails(Setting $settings): array
+    {
+        if (! $settings->alerts_enabled || empty($settings->alert_email)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(
+            'trim',
+            explode(',', $settings->alert_email)
+        )));
+    }
+
+    private function getEmailRecipients($notifiable, array $alertEmails): array
+    {
+        return array_values(array_unique(array_filter(array_merge(
+            (array) $notifiable,
+            $alertEmails
+        ))));
+    }
+
     private function webhookSelected(){
         if(Setting::getSettings()->webhook_selected === 'slack' || Setting::getSettings()->webhook_selected === 'general'){
             return 'slack';
